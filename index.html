@@ -1,0 +1,1262 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Заметки</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+:root {
+  --bg:#fff; --s2:#f7f7f5; --s3:#efefed;
+  --ink:#1f1f1f; --ink2:#5a5a5a; --ink3:#aaa;
+  --accent:#2f80ed; --red:#eb5757;
+  --border:#e8e8e5; --hover:#f1f1ef; --r:6px;
+  --f:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;
+}
+html.dark {
+  --bg:#191919; --s2:#1f1f1f; --s3:#2a2a2a;
+  --ink:#e8e8e5; --ink2:#aaa; --ink3:#666;
+  --border:#2e2e2b; --hover:#252523;
+  --accent:#4a9eff; --red:#ff6b6b;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:var(--f);background:var(--bg);color:var(--ink);height:100dvh;overflow:hidden}
+
+/* ── LAYOUT ── */
+.app-layout{display:flex;height:100dvh;overflow:hidden}
+
+/* SIDEBAR */
+.sidebar{width:240px;min-width:160px;max-width:400px;flex-shrink:0;
+  background:var(--s2);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+.sidebar-header{padding:12px 10px 10px;display:flex;align-items:center;
+  gap:4px;flex-shrink:0;border-bottom:1px solid var(--border)}
+.workspace-label{display:flex;align-items:center;gap:7px;
+  font-size:13px;font-weight:600;color:var(--ink);overflow:hidden;flex:1;min-width:0}
+.workspace-icon{width:22px;height:22px;border-radius:5px;background:var(--ink);color:var(--bg);
+  display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}
+.btn-sm{width:28px;height:28px;border-radius:var(--r);border:none;background:transparent;
+  color:var(--ink2);display:flex;align-items:center;justify-content:center;
+  cursor:pointer;transition:background .15s;flex-shrink:0}
+.btn-sm:hover{background:var(--s3)}
+.search-wrap{padding:8px 8px 6px;flex-shrink:0}
+.search-wrap input{width:100%;padding:6px 8px 6px 28px;background:var(--bg);
+  border:1px solid var(--border);border-radius:var(--r);font-family:var(--f);
+  font-size:12px;color:var(--ink);outline:none;transition:border-color .15s;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23aaa' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.35-4.35'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:8px center}
+.search-wrap input:focus{border-color:var(--accent)}
+.search-wrap input::placeholder{color:var(--ink3)}
+.notes-list{flex:1;overflow-y:auto;padding:4px 4px 20px}
+
+/* Note rows */
+.note-row{display:flex;align-items:center;padding:0 6px;cursor:pointer;
+  min-height:30px;border-radius:4px;transition:background .1s;margin-bottom:1px;
+  user-select:none}
+.note-row:hover{background:var(--s3)}
+.note-row.active{background:var(--bg);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.note-row.drag-over-note{background:rgba(74,158,255,.1);outline:1px dashed var(--accent)}
+.note-row.dragging{opacity:0.4}
+.note-row[data-in-folder]{padding-left:18px}
+.note-row-icon{width:20px;flex-shrink:0;display:flex;align-items:center;
+  justify-content:center;font-size:13px;color:var(--ink3)}
+.note-row-body{flex:1;min-width:0;padding:0 4px}
+.note-row-title{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;line-height:1.4;color:var(--ink)}
+.note-row-meta{font-size:11px;color:var(--ink3);white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;line-height:1.2}
+.note-row-del{width:22px;height:22px;flex-shrink:0;border-radius:3px;border:none;
+  background:transparent;color:var(--ink3);cursor:pointer;display:flex;align-items:center;
+  justify-content:center;opacity:0;transition:opacity .15s,background .15s,color .15s}
+.note-row:hover .note-row-del{opacity:1}
+.note-row-del:hover{background:#fde8e8;color:var(--red)}
+
+/* Folder rows */
+.folder-row{display:flex;align-items:center;padding:0 6px;min-height:28px;
+  border-radius:4px;cursor:pointer;transition:background .1s;margin-bottom:1px;
+  user-select:none}
+.folder-row:hover{background:var(--s3)}
+.folder-row.drag-over{background:rgba(74,158,255,.12);outline:1px dashed var(--accent)}
+.folder-arrow{font-size:9px;width:14px;color:var(--ink3);transition:transform .15s;flex-shrink:0}
+.folder-arrow.open{transform:rotate(90deg)}
+.folder-icon{width:20px;flex-shrink:0;display:flex;align-items:center;
+  justify-content:center;font-size:13px}
+.folder-name{flex:1;font-size:13px;font-weight:500;color:var(--ink);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
+.folder-del{width:22px;height:22px;flex-shrink:0;border-radius:3px;border:none;
+  background:transparent;color:var(--ink3);cursor:pointer;display:flex;align-items:center;
+  justify-content:center;opacity:0;transition:opacity .15s,background .15s,color .15s}
+.folder-row:hover .folder-del{opacity:1}
+.folder-del:hover{background:#fde8e8;color:var(--red)}
+
+/* Root drop zone */
+.root-drop-zone{margin:2px 4px;padding:4px 6px;border-radius:4px;
+  font-size:11px;color:var(--ink3);transition:background .1s,outline .1s}
+.root-drop-zone.drag-over{background:rgba(74,158,255,.08);
+  outline:1px dashed var(--accent);color:var(--accent)}
+
+.sidebar-empty{display:flex;flex-direction:column;align-items:center;
+  padding:40px 16px;text-align:center;color:var(--ink3);gap:8px}
+.sidebar-empty .icon{font-size:28px;opacity:.4}
+.sidebar-empty p{font-size:12px;line-height:1.5}
+
+/* RESIZE */
+.resize-handle{width:4px;cursor:col-resize;background:transparent;flex-shrink:0;
+  transition:background .15s}
+.resize-handle:hover{background:var(--accent)}
+
+/* MAIN */
+.main-content{flex:1;display:flex;flex-direction:column;overflow:hidden;
+  background:var(--bg);position:relative}
+#empty-state-main{flex:1;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:12px;color:var(--ink3)}
+#empty-state-main .icon{font-size:48px;opacity:.2}
+#empty-state-main p{font-size:14px}
+#empty-state-main small{font-size:12px}
+#editor-panel{flex:1;display:none;flex-direction:column;overflow:hidden}
+
+/* EDITOR */
+.e-title-wrap{padding:20px 24px 8px;flex-shrink:0;display:flex;align-items:center;gap:8px}
+.e-title{flex:1;border:none;background:transparent;outline:none;
+  font-family:var(--f);font-size:30px;font-weight:700;color:var(--ink);line-height:1.2}
+.e-title::placeholder{color:#ccc}
+#btn-note-menu{opacity:0;transition:opacity .15s}
+.e-title-wrap:hover #btn-note-menu{opacity:1}
+
+.toolbar{display:flex;align-items:center;gap:1px;padding:4px 16px;
+  border-top:1px solid var(--border);border-bottom:1px solid var(--border);
+  overflow-x:auto;scrollbar-width:none;flex-shrink:0}
+.toolbar::-webkit-scrollbar{display:none}
+.tbtn{padding:5px 8px;border-radius:4px;border:none;background:transparent;
+  color:var(--ink2);font-family:var(--f);font-size:13px;cursor:pointer;
+  white-space:nowrap;transition:background .1s;font-weight:500;height:30px;
+  display:flex;align-items:center}
+.tbtn:hover{background:var(--hover)}
+.tsep{width:1px;height:18px;background:var(--border);margin:0 3px;flex-shrink:0}
+.e-body{flex:1;overflow:hidden;position:relative}
+#editor-wrap{height:100%;overflow:hidden}
+#editor-wrap .cm-editor{height:100%}
+#editor-wrap .cm-editor.cm-focused{outline:none}
+
+/* Note menu popup */
+.note-menu-popup{position:absolute;top:64px;right:20px;width:220px;
+  background:var(--bg);border:1px solid var(--border);border-radius:10px;
+  box-shadow:0 8px 30px rgba(0,0,0,.12),0 2px 8px rgba(0,0,0,.06);
+  z-index:100;padding:6px;animation:popup-in .15s cubic-bezier(.34,1.56,.64,1)}
+@keyframes popup-in{from{opacity:0;transform:scale(.92) translateY(-6px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.note-menu-popup.hidden{display:none}
+.nmp-item{display:flex;align-items:center;justify-content:space-between;
+  padding:8px 10px;border-radius:6px;cursor:pointer;font-size:13px;color:var(--ink);
+  transition:background .1s}
+.nmp-item:hover{background:var(--hover)}
+.nmp-sep{height:1px;background:var(--border);margin:4px 0}
+.nmp-toggle{width:32px;height:18px;border-radius:9px;background:var(--s3);
+  position:relative;transition:background .2s;cursor:pointer;flex-shrink:0}
+.nmp-toggle.on{background:var(--accent)}
+.nmp-toggle-thumb{width:14px;height:14px;border-radius:50%;background:#fff;
+  position:absolute;top:2px;left:2px;transition:left .2s;
+  box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.nmp-toggle.on .nmp-toggle-thumb{left:16px}
+.nmp-disabled{opacity:.4;cursor:default}
+
+/* STATUSBAR */
+.statusbar{padding:6px 24px;border-top:1px solid var(--border);
+  display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
+.statusbar span{font-size:11px;color:var(--ink3)}
+.save-row{display:flex;align-items:center;gap:4px}
+.sdot{width:5px;height:5px;border-radius:50%;background:var(--accent);
+  opacity:0;transition:opacity .3s}
+.sdot.unsaved{opacity:1;animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* GRAPH VIEW */
+.graph-view{position:fixed;inset:0;z-index:50;background:var(--bg);
+  display:flex;flex-direction:column}
+.graph-view.hidden{display:none}
+.graph-header{display:flex;align-items:center;justify-content:space-between;
+  padding:12px 20px;border-bottom:1px solid var(--border);flex-shrink:0}
+.graph-title{font-size:14px;font-weight:600;color:var(--ink)}
+#graph-canvas{flex:1;width:100%;display:block;cursor:default}
+.graph-tooltip{position:fixed;background:var(--bg);border:1px solid var(--border);
+  border-radius:6px;padding:5px 10px;font-size:12px;color:var(--ink);
+  box-shadow:0 4px 12px rgba(0,0,0,.1);pointer-events:none;white-space:nowrap;
+  z-index:60;opacity:0;transition:opacity .1s}
+.graph-tooltip.visible{opacity:1}
+
+/* MARKDOWN STYLES */
+.cm-syn-show{color:#bbb !important}
+.cm-syn-hide{font-size:0 !important;line-height:0 !important;letter-spacing:0 !important;
+  display:inline-block;width:0;overflow:hidden;vertical-align:baseline}
+.md-bold{font-weight:700 !important;color:#1f1f1f !important}
+.md-italic{font-style:italic !important;color:#1f1f1f !important}
+.md-bold.md-italic{font-weight:700 !important;font-style:italic !important}
+.md-strike{text-decoration:line-through !important;color:#999 !important}
+.md-code{font-family:'SFMono-Regular',Consolas,monospace !important;font-size:.85em !important;
+  background:rgba(135,131,120,.15) !important;color:#eb5757 !important;
+  border-radius:3px;padding:1px 5px}
+.md-link{color:#2f80ed !important;text-decoration:underline !important}
+.md-link-widget{color:#2f80ed !important;text-decoration:underline !important;
+  cursor:pointer !important;font-family:inherit;font-size:inherit}
+.md-wikilink-exists{color:#2f80ed !important;text-decoration:underline !important;
+  cursor:pointer !important;font-family:inherit;font-size:inherit}
+.md-wikilink-missing{color:rgba(47,128,237,0.5) !important;
+  text-decoration:underline dotted !important;cursor:pointer !important;
+  font-family:inherit;font-size:inherit}
+html.dark .md-bold{color:#e8e8e5 !important}
+html.dark .md-italic{color:#e8e8e5 !important}
+html.dark .cm-syn-show{color:#555 !important}
+.md-h1{font-size:1.875em !important;font-weight:700 !important;
+  line-height:1.3 !important;color:#1f1f1f !important}
+.md-h2{font-size:1.5em !important;font-weight:700 !important;
+  line-height:1.35 !important;color:#1f1f1f !important}
+.md-h3{font-size:1.2em !important;font-weight:600 !important;
+  line-height:1.4 !important;color:#1f1f1f !important}
+html.dark .md-h1,html.dark .md-h2,html.dark .md-h3{color:#e8e8e5 !important}
+.md-bq{border-left:3px solid #e8e8e5 !important;padding-left:12px !important;
+  color:#5a5a5a !important;font-style:italic !important}
+.md-hr{border-top:1px solid #e8e8e5 !important;display:block;
+  font-size:0 !important;height:1px;overflow:hidden;margin:2px 0}
+.md-done{color:#aaa !important;text-decoration:line-through !important}
+.md-bullet{color:#aaa;margin-right:2px}
+.md-checkbox{accent-color:#2f80ed;cursor:pointer;width:14px;height:14px;
+  vertical-align:middle;margin-right:5px}
+.toast{position:fixed;bottom:28px;left:50%;
+  transform:translateX(-50%) translateY(64px);
+  background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:20px;
+  font-size:12px;white-space:nowrap;z-index:999;pointer-events:none;
+  transition:transform .28s cubic-bezier(.34,1.56,.64,1)}
+.toast.show{transform:translateX(-50%) translateY(0)}
+::-webkit-scrollbar{width:3px}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+</style>
+</head>
+<body>
+
+<div class="app-layout">
+  <div class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="workspace-label">
+        <div class="workspace-icon">✎</div>
+        <span>Заметки</span>
+      </div>
+      <button class="btn-sm" id="btn-graph" title="Граф заметок">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="5" cy="12" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="19" cy="19" r="2"/>
+          <line x1="7" y1="11.5" x2="17" y2="6"/><line x1="7" y1="12.5" x2="17" y2="18"/>
+        </svg>
+      </button>
+      <button class="btn-sm" id="btn-new-folder" title="Новая папка">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+        </svg>
+      </button>
+      <button class="btn-sm" id="btn-new-note" title="Новая заметка">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+    <div class="search-wrap">
+      <input type="search" id="search-input" placeholder="Поиск...">
+    </div>
+    <div class="notes-list" id="notes-list"></div>
+  </div>
+
+  <div class="resize-handle" id="resize-handle"></div>
+
+  <div class="main-content">
+    <div id="empty-state-main">
+      <div class="icon">📝</div>
+      <p>Выбери заметку слева</p>
+      <small>или нажми + чтобы создать</small>
+    </div>
+    <div id="editor-panel">
+      <div class="e-title-wrap">
+        <input class="e-title" id="note-title" placeholder="Без названия">
+        <button class="btn-sm" id="btn-note-menu" title="Ещё">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>
+          </svg>
+        </button>
+      </div>
+      <div id="note-menu-popup" class="note-menu-popup hidden">
+        <div class="nmp-item" id="nmp-theme">
+          <span>Тёмная тема</span>
+          <div class="nmp-toggle" id="theme-toggle"><div class="nmp-toggle-thumb"></div></div>
+        </div>
+        <div class="nmp-sep"></div>
+        <div class="nmp-item nmp-disabled">
+          <span>Экспорт</span><span style="font-size:11px;color:var(--ink3)">Скоро</span>
+        </div>
+      </div>
+      <div class="toolbar">
+        <button class="tbtn" style="font-weight:700" id="tb-bold"><b>B</b></button>
+        <button class="tbtn" style="font-style:italic" id="tb-italic"><i>I</i></button>
+        <button class="tbtn" style="text-decoration:line-through" id="tb-strike">S</button>
+        <div class="tsep"></div>
+        <button class="tbtn" id="tb-h1">H1</button>
+        <button class="tbtn" id="tb-h2">H2</button>
+        <button class="tbtn" id="tb-h3">H3</button>
+        <div class="tsep"></div>
+        <button class="tbtn" id="tb-ul">• Список</button>
+        <button class="tbtn" id="tb-ol">№ Список</button>
+        <button class="tbtn" id="tb-task">☐ Задача</button>
+        <div class="tsep"></div>
+        <button class="tbtn" id="tb-code">`Код`</button>
+        <button class="tbtn" id="tb-quote">❝</button>
+        <button class="tbtn" id="tb-hr">—</button>
+        <button class="tbtn" id="tb-link">🔗</button>
+      </div>
+      <div class="e-body">
+        <div id="editor-wrap"></div>
+      </div>
+      <div class="statusbar">
+        <span id="wc">0 слов</span>
+        <div class="save-row">
+          <div class="sdot" id="sdot"></div>
+          <span id="ss">Сохранено</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="graph-view" class="graph-view hidden">
+  <div class="graph-header">
+    <span class="graph-title">Граф заметок</span>
+    <button class="btn-sm" id="btn-graph-close">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <canvas id="graph-canvas"></canvas>
+</div>
+<div class="graph-tooltip" id="graph-tooltip"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPABASE_URL = 'https://igbnrdiejhqtgxoywsmt.supabase.co'
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnYm5yZGllamhxdGd4b3l3c210Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE4ODA0MjMsImV4cCI6MjA5NzQ1NjQyM30.1H29xjUfWeyRczihVwsqlTPYCiw9V7yzq4iIKazWk6c'
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+
+var notes   = []
+var folders = []
+var currentId = null
+var saveTimer = null
+var editorView = null
+
+/* ── Storage (Supabase init load) ── */
+async function loadData() {
+  try {
+    const [notesRes, foldersRes] = await Promise.all([
+      supabase.from('notes').select('*'),
+      supabase.from('folders').select('*')
+    ])
+    
+    if (notesRes.error) throw notesRes.error
+    if (foldersRes.error) throw foldersRes.error
+
+    notes = (notesRes.data || []).map(function(n) {
+      return {
+        id: n.id,
+        title: n.title,
+        body: n.body,
+        folderId: n.folder_id,
+        created: new Date(n.created_at).getTime(),
+        updated: new Date(n.updated_at).getTime()
+      }
+    })
+    
+    folders = (foldersRes.data || []).map(function(f) {
+      return { id: f.id, name: f.name, open: f.open }
+    })
+    
+    renderList()
+  } catch (err) {
+    console.error(err)
+    showToast('Ошибка подключения')
+  }
+}
+
+function getNote(id){ return notes.find(function(n){ return n.id === id }) }
+
+/* ── Save ── */
+function scheduleSave(body){
+  setSaved(false); clearTimeout(saveTimer)
+  saveTimer = setTimeout(function(){ doSave(body) }, 800)
+}
+async function doSave(body){
+  if (!currentId) return
+  var note = getNote(currentId)
+  if (!note) return
+  note.title   = document.getElementById('note-title').value
+  note.body    = body !== undefined ? body : (editorView ? editorView.state.doc.toString() : '')
+  note.updated = Date.now()
+
+  setSaved(true)
+  if (editorView) editorView.dispatch({})
+
+  try {
+    const { error } = await supabase.from('notes').update({
+      title: note.title,
+      body: note.body,
+      updated_at: new Date(note.updated).toISOString()
+    }).eq('id', note.id)
+    
+    if (error) throw error
+  } catch(err) {
+    console.error(err)
+    setSaved(false)
+    showToast('Ошибка подключения')
+  }
+}
+function setSaved(s){
+  document.getElementById('sdot').className = 'sdot' + (s ? '' : ' unsaved')
+  document.getElementById('ss').textContent  = s ? 'Сохранено' : 'Сохраняю...'
+}
+function updateWordCount(text){
+  var w = text.trim() ? text.trim().split(/\s+/).length : 0
+  document.getElementById('wc').textContent = w + ' слов · ' + text.length + ' симв'
+}
+
+/* ── List / Folders ── */
+function hesc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }
+
+function renderList(){
+  var q    = document.getElementById('search-input').value.toLowerCase()
+  var list = document.getElementById('notes-list')
+
+  if (q) {
+    var found = notes
+      .filter(function(n){ return n.title.toLowerCase().includes(q) || n.body.toLowerCase().includes(q) })
+      .sort(function(a,b){ return b.updated - a.updated })
+    if (!found.length){
+      list.innerHTML = '<div class="sidebar-empty"><div class="icon">🔍</div><p>Ничего не найдено</p></div>'
+      return
+    }
+    list.innerHTML = found.map(function(n){ return noteRowHTML(n, false) }).join('')
+    return
+  }
+
+  var html = ''
+
+  folders.sort(function(a,b){ return a.name.localeCompare(b.name) }).forEach(function(f){
+    var isOpen = f.open !== false
+    html += '<div class="folder-row" data-folder-id="' + f.id + '" ' +
+      'ondragover="event.preventDefault();this.classList.add(\'drag-over\')" ' +
+      'ondragleave="this.classList.remove(\'drag-over\')" ' +
+      'ondrop="dropOnFolder(event,\'' + f.id + '\')">' +
+      '<span class="folder-arrow' + (isOpen ? ' open' : '') + '">▶</span>' +
+      '<div class="folder-icon">📁</div>' +
+      '<div class="folder-name">' + hesc(f.name) + '</div>' +
+      '<button class="folder-del" data-del-folder="' + f.id + '" title="Удалить папку">' +
+        '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>' +
+      '</button></div>'
+    if (isOpen) {
+      var folderNotes = notes
+        .filter(function(n){ return n.folderId === f.id })
+        .sort(function(a,b){ return b.updated - a.updated })
+      folderNotes.forEach(function(n){ html += noteRowHTML(n, true) })
+    }
+  })
+
+  var rootNotes = notes
+    .filter(function(n){ return !n.folderId })
+    .sort(function(a,b){ return b.updated - a.updated })
+  rootNotes.forEach(function(n){ html += noteRowHTML(n, false) })
+
+  if (folders.length > 0) {
+    html += '<div class="root-drop-zone" id="root-drop-zone" ' +
+      'ondragover="event.preventDefault();this.classList.add(\'drag-over\')" ' +
+      'ondragleave="this.classList.remove(\'drag-over\')" ' +
+      'ondrop="dropOnRoot(event)">↑ Переместить в корень</div>'
+  }
+
+  if (!html) {
+    html = '<div class="sidebar-empty"><div class="icon">📄</div><p>Нет заметок</p></div>'
+  }
+  list.innerHTML = html
+}
+
+function noteRowHTML(n, inFolder){
+  var preview = n.body.replace(/[#*`>~\[\]\-_]/g,'').trim().slice(0,50) || ''
+  var date    = new Date(n.updated).toLocaleDateString('ru',{day:'numeric',month:'short'})
+  var active  = n.id === currentId ? ' active' : ''
+  var inFolderAttr = inFolder ? ' data-in-folder="1"' : ''
+  return '<div class="note-row' + active + '" data-id="' + n.id + '"' + inFolderAttr +
+    ' draggable="true">' +
+    '<div class="note-row-icon">📄</div>' +
+    '<div class="note-row-body">' +
+      '<div class="note-row-title">' + hesc(n.title || 'Без названия') + '</div>' +
+      '<div class="note-row-meta">' + date + (preview ? ' · ' + hesc(preview) : '') + '</div>' +
+    '</div>' +
+    '<button class="note-row-del" data-del="' + n.id + '" title="Удалить">' +
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>' +
+    '</button></div>'
+}
+
+/* ── Navigation ── */
+async function newNote(){
+  var id = Date.now().toString()
+  var now = Date.now()
+  var newN = { id:id, title:'', body:'', created:now, updated:now, folderId:null }
+  notes.unshift(newN)
+  renderList(); openNote(id)
+
+  try {
+    const { error } = await supabase.from('notes').insert([{
+      id: id,
+      title: '',
+      body: '',
+      folder_id: null,
+      created_at: new Date(now).toISOString(),
+      updated_at: new Date(now).toISOString()
+    }])
+    if (error) throw error
+  } catch(err) {
+    console.error(err)
+    showToast('Ошибка подключения')
+  }
+}
+
+async function createNoteFromWiki(name){
+  var id = Date.now().toString()
+  var now = Date.now()
+  var newN = { id:id, title:name, body:'', created:now, updated:now, folderId:null }
+  notes.unshift(newN)
+  renderList()
+  openNote(id)
+  
+  if (editorView) editorView.dispatch({})
+
+  try {
+    const { error } = await supabase.from('notes').insert([{
+      id: id,
+      title: name,
+      body: '',
+      folder_id: null,
+      created_at: new Date(now).toISOString(),
+      updated_at: new Date(now).toISOString()
+    }])
+    if (error) throw error
+  } catch(err) {
+    console.error(err)
+    showToast('Ошибка подключения')
+  }
+}
+
+function openNote(id){
+  currentId = id
+  window.currentId = id
+  var note = getNote(id)
+  if (!note) return
+  document.getElementById('note-title').value = note.title
+  document.getElementById('empty-state-main').style.display = 'none'
+  document.getElementById('editor-panel').style.display = 'flex'
+  document.querySelectorAll('.note-row').forEach(function(r){ r.classList.remove('active') })
+  var row = document.querySelector('.note-row[data-id="' + id + '"]')
+  if (row) row.classList.add('active')
+  if (window._initEditor) { window._initEditor(note) }
+  else { window._pendingNote = note }
+  updateWordCount(note.body); setSaved(true)
+}
+
+async function deleteNoteById(id){
+  var note = getNote(id)
+  if (!confirm('Удалить «' + (note ? note.title || 'Без названия' : '') + '»?')) return
+  notes = notes.filter(function(n){ return n.id !== id })
+  if (currentId === id){
+    currentId = null; window.currentId = null
+    if (editorView){ editorView.destroy(); editorView = null }
+    document.getElementById('editor-panel').style.display = 'none'
+    document.getElementById('empty-state-main').style.display = 'flex'
+  }
+  renderList(); showToast('Заметка удалена')
+
+  try {
+    const { error } = await supabase.from('notes').delete().eq('id', id)
+    if (error) throw error
+  } catch(err) {
+    console.error(err)
+    showToast('Ошибка подключения')
+  }
+}
+
+/* ── Folders ── */
+document.getElementById('btn-new-folder').addEventListener('click', async function(){
+  var name = prompt('Название папки:')
+  if (!name || !name.trim()) return
+  var f = { id: Date.now().toString(), name: name.trim(), open: true }
+  folders.push(f); renderList()
+
+  try {
+    const { error } = await supabase.from('folders').insert([{
+      id: f.id,
+      name: f.name,
+      open: f.open
+    }])
+    if (error) throw error
+  } catch(err) {
+    console.error(err)
+    showToast('Ошибка подключения')
+  }
+})
+
+async function dropOnFolder(e, folderId){
+  e.preventDefault()
+  var el = e.currentTarget; el.classList.remove('drag-over')
+  var noteId = e.dataTransfer.getData('noteId')
+  if (!noteId) return
+  var note = getNote(noteId)
+  if (!note) return
+  note.folderId = folderId
+  renderList()
+
+  try {
+    const { error } = await supabase.from('notes').update({ folder_id: folderId }).eq('id', noteId)
+    if (error) throw error
+  } catch(err) {
+    console.error(err)
+    showToast('Ошибка подключения')
+  }
+}
+
+async function dropOnRoot(e){
+  e.preventDefault()
+  var el = document.getElementById('root-drop-zone')
+  if (el) el.classList.remove('drag-over')
+  var noteId = e.dataTransfer.getData('noteId')
+  if (!noteId) return
+  var note = getNote(noteId)
+  if (!note) return
+  note.folderId = null
+  renderList()
+
+  try {
+    const { error } = await supabase.from('notes').update({ folder_id: null }).eq('id', noteId)
+    if (error) throw error
+  } catch(err) {
+    console.error(err)
+    showToast('Ошибка подключения')
+  }
+}
+
+/* ── Sidebar event delegation ── */
+document.getElementById('notes-list').addEventListener('click', function(e){
+  var fdel = e.target.closest('[data-del-folder]')
+  if (fdel){
+    e.stopPropagation()
+    var fid = fdel.getAttribute('data-del-folder')
+    var folder = folders.find(function(f){ return f.id === fid })
+    if (!confirm('Удалить папку «' + (folder ? folder.name : '') + '»? Заметки останутся.')) return
+    
+    folders = folders.filter(function(f){ return f.id !== fid })
+    notes.forEach(function(n){ if (n.folderId === fid) n.folderId = null })
+    renderList()
+
+    ;(async function(){
+      try {
+        const { error: err1 } = await supabase.from('notes').update({ folder_id: null }).eq('folder_id', fid)
+        if (err1) throw err1
+        const { error: err2 } = await supabase.from('folders').delete().eq('id', fid)
+        if (err2) throw err2
+      } catch(err) { console.error(err); showToast('Ошибка подключения') }
+    })()
+    return
+  }
+
+  var folderRow = e.target.closest('[data-folder-id]')
+  if (folderRow && !e.target.closest('[data-del-folder]')){
+    var fid = folderRow.getAttribute('data-folder-id')
+    var folder = folders.find(function(f){ return f.id === fid })
+    if (folder){ 
+      folder.open = !folder.open
+      renderList()
+      
+      ;(async function(){
+        try {
+          const { error } = await supabase.from('folders').update({ open: folder.open }).eq('id', fid)
+          if (error) throw error
+        } catch(err) { console.error(err); showToast('Ошибка подключения') }
+      })()
+    }
+    return
+  }
+
+  var del = e.target.closest('[data-del]')
+  if (del){ e.stopPropagation(); deleteNoteById(del.getAttribute('data-del')); return }
+  
+  var row = e.target.closest('[data-id]')
+  if (row){ openNote(row.getAttribute('data-id')); return }
+})
+
+document.getElementById('notes-list').addEventListener('dragstart', function(e){
+  var row = e.target.closest('[data-id]')
+  if (!row) return
+  e.dataTransfer.setData('noteId', row.getAttribute('data-id'))
+  row.classList.add('dragging')
+})
+document.getElementById('notes-list').addEventListener('dragend', function(e){
+  var row = e.target.closest('[data-id]')
+  if (row) row.classList.remove('dragging')
+})
+
+/* ── Title input ── */
+document.getElementById('note-title').addEventListener('input', function(){
+  setSaved(false); clearTimeout(saveTimer)
+  saveTimer = setTimeout(function(){ doSave() }, 800)
+  if (!currentId) return
+  var title = this.value || 'Без названия'
+  var row = document.querySelector('.note-row[data-id="' + currentId + '"]')
+  if (row){ var t = row.querySelector('.note-row-title'); if (t) t.textContent = title }
+})
+
+/* ── Search ── */
+document.getElementById('search-input').addEventListener('input', renderList)
+
+/* ── New note ── */
+document.getElementById('btn-new-note').addEventListener('click', newNote)
+
+/* ── Sidebar resize ── */
+;(function(){
+  var handle=document.getElementById('resize-handle'), sidebar=document.getElementById('sidebar')
+  var dragging=false, startX=0, startW=0
+  handle.addEventListener('mousedown',function(e){
+    dragging=true;startX=e.clientX;startW=sidebar.offsetWidth
+    document.body.style.userSelect='none';document.body.style.cursor='col-resize'})
+  document.addEventListener('mousemove',function(e){
+    if(!dragging)return;var w=Math.max(160,Math.min(400,startW+e.clientX-startX))
+    sidebar.style.width=w+'px'})
+  document.addEventListener('mouseup',function(){
+    dragging=false;document.body.style.userSelect='';document.body.style.cursor=''})
+})()
+
+/* ── Dark theme ── */
+function applyTheme(dark){
+  document.documentElement.classList.toggle('dark', dark)
+  localStorage.setItem('nb_theme', dark ? 'dark' : 'light')
+  var t = document.getElementById('theme-toggle')
+  if (t) t.classList.toggle('on', dark)
+  if (editorView && currentId){
+    var note = getNote(currentId)
+    if (note && window._initEditor) window._initEditor(note)
+  }
+}
+applyTheme(localStorage.getItem('nb_theme') === 'dark')
+
+/* ── Note menu popup ── */
+document.getElementById('btn-note-menu').addEventListener('click', function(e){
+  e.stopPropagation()
+  var popup = document.getElementById('note-menu-popup')
+  popup.classList.toggle('hidden')
+})
+document.getElementById('nmp-theme').addEventListener('click', function(){
+  var isDark = document.documentElement.classList.contains('dark')
+  applyTheme(!isDark)
+})
+document.addEventListener('click', function(e){
+  var popup = document.getElementById('note-menu-popup')
+  var btn   = document.getElementById('btn-note-menu')
+  if (!popup.contains(e.target) && e.target !== btn && !btn.contains(e.target)){
+    popup.classList.add('hidden')
+  }
+})
+
+/* ── Graph ── */
+var graphRaf = null
+document.getElementById('btn-graph').addEventListener('click', openGraph)
+document.getElementById('btn-graph-close').addEventListener('click', closeGraph)
+
+function openGraph(){
+  var gv = document.getElementById('graph-view')
+  gv.classList.remove('hidden')
+  initGraph()
+}
+function closeGraph(){
+  document.getElementById('graph-view').classList.add('hidden')
+  if (graphRaf){ cancelAnimationFrame(graphRaf); graphRaf = null }
+}
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Escape'){
+    if (!document.getElementById('graph-view').classList.contains('hidden')){ closeGraph(); return }
+  }
+})
+
+function initGraph(){
+  var canvas = document.getElementById('graph-canvas')
+  var ctx    = canvas.getContext('2d')
+  var dpr    = window.devicePixelRatio || 1
+  var tooltip = document.getElementById('graph-tooltip')
+
+  function resizeCanvas(){
+    var rect = canvas.parentElement.getBoundingClientRect()
+    var header = document.querySelector('.graph-header')
+    var h = rect.height - header.offsetHeight
+    canvas.width  = rect.width  * dpr
+    canvas.height = h * dpr
+    canvas.style.width  = rect.width  + 'px'
+    canvas.style.height = h + 'px'
+    ctx.scale(dpr, dpr)
+  }
+  resizeCanvas()
+  window.addEventListener('resize', resizeCanvas)
+
+  var W = function(){ return canvas.width / dpr }
+  var H = function(){ return canvas.height / dpr }
+
+  var gnodes = notes.map(function(n){
+    return { id:n.id, title:n.title||'Без названия',
+      x: W()/2 + (Math.random()-.5)*20,
+      y: H()/2 + (Math.random()-.5)*20,
+      vx:0, vy:0, r:7 }
+  })
+  var gedges = []
+  notes.forEach(function(n){
+    var matches = [...n.body.matchAll(/\[\[([^\]]+)\]\]/g)]
+    matches.forEach(function(m){
+      var target = notes.find(function(t){ return t.title === m[1] })
+      if (target) gedges.push({ s:n.id, t:target.id })
+    })
+  })
+
+  var isDark = document.documentElement.classList.contains('dark')
+
+  function tick(){
+    var w = W(), h = H()
+    for (var i=0;i<gnodes.length;i++){
+      for (var j=i+1;j<gnodes.length;j++){
+        var a=gnodes[i], b=gnodes[j]
+        var dx=b.x-a.x, dy=b.y-a.y
+        var dist=Math.sqrt(dx*dx+dy*dy)||1
+        var k = gnodes.length > 150 ? 600 : 1500
+        var force = k/(dist*dist)
+        var fx=force*dx/dist, fy=force*dy/dist
+        a.vx-=fx; a.vy-=fy; b.vx+=fx; b.vy+=fy
+      }
+    }
+    gedges.forEach(function(e){
+      var a=gnodes.find(function(n){return n.id===e.s})
+      var b=gnodes.find(function(n){return n.id===e.t})
+      if (!a||!b) return
+      var dx=b.x-a.x, dy=b.y-a.y
+      var dist=Math.sqrt(dx*dx+dy*dy)||1
+      var force=(dist-80)*0.05
+      a.vx+=force*dx/dist; a.vy+=force*dy/dist
+      b.vx-=force*dx/dist; b.vy-=force*dy/dist
+    })
+    gnodes.forEach(function(n){
+      n.vx += (w/2 - n.x) * 0.002
+      n.vy += (h/2 - n.y) * 0.002
+      n.vx *= 0.85; n.vy *= 0.85
+      n.x += n.vx; n.y += n.vy
+      n.x = Math.max(20, Math.min(w-20, n.x))
+      n.y = Math.max(20, Math.min(h-20, n.y))
+    })
+    ctx.clearRect(0, 0, w, h)
+    ctx.lineWidth = 1.5
+    ctx.strokeStyle = isDark ? 'rgba(80,80,80,0.6)' : 'rgba(180,180,180,0.6)'
+    gedges.forEach(function(e){
+      var a=gnodes.find(function(n){return n.id===e.s})
+      var b=gnodes.find(function(n){return n.id===e.t})
+      if (!a||!b) return
+      ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke()
+    })
+    gnodes.forEach(function(n){
+      ctx.beginPath()
+      ctx.arc(n.x, n.y, n.r, 0, Math.PI*2)
+      ctx.fillStyle = isDark ? '#4a9eff' : '#2f80ed'
+      ctx.fill()
+      ctx.strokeStyle = isDark ? '#191919' : '#fff'
+      ctx.lineWidth = 2
+      ctx.stroke()
+    })
+    graphRaf = requestAnimationFrame(tick)
+  }
+
+  if (graphRaf) cancelAnimationFrame(graphRaf)
+  graphRaf = requestAnimationFrame(tick)
+
+  canvas.addEventListener('mousemove', function(e){
+    var rect = canvas.getBoundingClientRect()
+    var mx = e.clientX - rect.left, my = e.clientY - rect.top
+    var hit = null
+    for (var i=0;i<gnodes.length;i++){
+      var n=gnodes[i]
+      var dx=n.x-mx, dy=n.y-my
+      if (Math.sqrt(dx*dx+dy*dy) < n.r + 8){ hit=n; break }
+    }
+    if (hit){
+      tooltip.textContent = hit.title
+      tooltip.style.left = (e.clientX+14)+'px'
+      tooltip.style.top  = (e.clientY-10)+'px'
+      tooltip.classList.add('visible')
+    } else {
+      tooltip.classList.remove('visible')
+    }
+  })
+  canvas.addEventListener('mouseleave', function(){
+    tooltip.classList.remove('visible')
+  })
+}
+
+/* ── Toast ── */
+function showToast(msg){
+  var t=document.getElementById('toast')
+  t.textContent=msg; t.classList.add('show')
+  setTimeout(function(){ t.classList.remove('show') }, 2000)
+}
+
+/* ── Expose globals for module script ── */
+window.renderList         = renderList
+window.openNote           = openNote
+window.getNote            = getNote
+window.currentId          = currentId
+window.createNoteFromWiki = createNoteFromWiki
+
+/* ── Init ── */
+loadData()
+</script>
+
+<script type="module">
+import { EditorView, keymap, Decoration, ViewPlugin, WidgetType }
+  from 'https://esm.sh/@codemirror/view@6'
+import { EditorState, RangeSetBuilder } from 'https://esm.sh/@codemirror/state@6'
+import { defaultKeymap, history, historyKeymap } from 'https://esm.sh/@codemirror/commands@6'
+
+/* ── Decoration marks ── */
+const hideMark  = Decoration.mark({ class:'cm-syn-hide' })
+const showMark  = Decoration.mark({ class:'cm-syn-show' })
+const boldMark  = Decoration.mark({ class:'md-bold' })
+const italicMark= Decoration.mark({ class:'md-italic' })
+const strikeMark= Decoration.mark({ class:'md-strike' })
+const codeMark  = Decoration.mark({ class:'md-code' })
+const linkMark  = Decoration.mark({ class:'md-link' })
+const h1Mark    = Decoration.mark({ class:'md-h1' })
+const h2Mark    = Decoration.mark({ class:'md-h2' })
+const h3Mark    = Decoration.mark({ class:'md-h3' })
+const bqMark    = Decoration.mark({ class:'md-bq' })
+const doneMark  = Decoration.mark({ class:'md-done' })
+
+/* ── Widgets ── */
+class CheckboxWidget extends WidgetType {
+  constructor(checked, lineFrom){ super(); this.checked=checked; this.lineFrom=lineFrom }
+  eq(o){ return o.checked===this.checked && o.lineFrom===this.lineFrom }
+  toDOM(){
+    const cb=document.createElement('input')
+    cb.type='checkbox'; cb.checked=this.checked; cb.className='md-checkbox'
+    cb.dataset.from=this.lineFrom
+    cb.addEventListener('mousedown',e=>e.preventDefault())
+    cb.addEventListener('change',e=>{
+      const view=e.target.closest('.cm-editor')?.__cmView
+      if (!view) return
+      const from=parseInt(e.target.dataset.from)
+      const line=view.state.doc.lineAt(from)
+      const newText=e.target.checked
+        ?line.text.replace(/^(-\s\[)\s(\])/,'$1x$2')
+        :line.text.replace(/^(-\s\[)x(\])/i,'$1 $2')
+      view.dispatch({changes:{from:line.from,to:line.to,insert:newText}})
+    })
+    return cb
+  }
+  ignoreEvent(){ return false }
+}
+class BulletWidget extends WidgetType {
+  eq(){ return true }
+  toDOM(){ const s=document.createElement('span'); s.textContent='• '; s.className='md-bullet'; return s }
+}
+class LinkWidget extends WidgetType {
+  constructor(text,url){ super(); this.text=text; this.url=url }
+  eq(o){ return o.text===this.text&&o.url===this.url }
+  toDOM(){
+    const a=document.createElement('a')
+    a.textContent=this.text; a.href=this.url; a.className='md-link-widget'
+    a.target='_blank'; a.rel='noopener noreferrer'
+    a.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();window.open(this.url,'_blank')})
+    return a
+  }
+  ignoreEvent(e){ return e.type==='click'||e.type==='mousedown' }
+}
+class WikiLinkWidget extends WidgetType {
+  constructor(name, exists){ super(); this.name=name; this.exists=exists }
+  eq(o){ return o.name===this.name && o.exists===this.exists }
+  toDOM(){
+    const a=document.createElement('a')
+    a.textContent=this.name
+    a.className=this.exists?'md-wikilink-exists':'md-wikilink-missing'
+    const name=this.name, exists=this.exists
+    a.addEventListener('click',e=>{
+      e.preventDefault(); e.stopPropagation()
+      if (exists){
+        const note=(window.notes||[]).find(n=>n.title===name)
+        if (note && window.openNote) window.openNote(note.id)
+      } else {
+        if (window.createNoteFromWiki) window.createNoteFromWiki(name)
+      }
+    })
+    return a
+  }
+  ignoreEvent(e){ return e.type==='click'||e.type==='mousedown' }
+}
+
+/* ── Inline patterns ── */
+const INLINE = [
+  { re:/\*\*\*(.+?)\*\*\*/g, styles:[boldMark,italicMark], syn:'***' },
+  { re:/\*\*(.+?)\*\*/g,     styles:[boldMark],   syn:'**' },
+  { re:/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/g, styles:[italicMark], syn:'*' },
+  { re:/~~(.+?)~~/g,         styles:[strikeMark], syn:'~~' },
+  { re:/`([^`\n]+)`/g,       styles:[codeMark],   syn:'`' },
+  { re:/\[([^\]]+)\]\([^)]+\)/g, styles:[linkMark], syn:null, isLink:true },
+]
+
+function applyInline(text, offset, isActive, out){
+  for (const pat of INLINE){
+    pat.re.lastIndex=0; let m
+    while ((m=pat.re.exec(text))!==null){
+      const start=offset+m.index, end=offset+m.index+m[0].length
+      if (pat.isLink){
+        const url=(m[0].match(/\[.+?\]\((.+?)\)/)||[])[1]||''
+        if (!isActive){
+          out.push({from:start,to:end,deco:Decoration.replace({widget:new LinkWidget(m[1],url)})})
+        } else {
+          out.push({from:start,to:start+1,deco:showMark})
+          out.push({from:start+1,to:start+1+m[1].length,deco:linkMark})
+          out.push({from:start+1+m[1].length,to:end,deco:showMark})
+        }
+        continue
+      }
+      const sl=pat.syn.length, is=start+sl, ie=end-sl
+      if (is>=ie) continue
+      out.push({from:start,to:start+sl,deco:isActive?showMark:hideMark})
+      out.push({from:end-sl,to:end,deco:isActive?showMark:hideMark})
+      for (const mk of pat.styles) out.push({from:is,to:ie,deco:mk})
+    }
+  }
+}
+
+function buildDecos(view){
+  const builder=new RangeSetBuilder()
+  const activeNo=view.state.doc.lineAt(view.state.selection.main.head).number
+  const out=[]
+  const allNotes=window.notes||[]
+
+  for (const {from,to} of view.visibleRanges){
+    let pos=from
+    while (pos<=to){
+      const line=view.state.doc.lineAt(pos)
+      const text=line.text, lf=line.from
+      const isAct=line.number===activeNo
+      let m
+
+      // WikiLinks [[name]] — process before other inline
+      const wikiRe=/\[\[([^\]]+)\]\]/g
+      wikiRe.lastIndex=0
+      while((m=wikiRe.exec(text))!==null){
+        const start=lf+m.index, end=lf+m.index+m[0].length
+        const name=m[1]
+        const exists=allNotes.some(n=>n.title===name)
+        if (!isAct){
+          out.push({from:start,to:end,deco:Decoration.replace({widget:new WikiLinkWidget(name,exists)})})
+        } else {
+          out.push({from:start,to:start+2,deco:showMark})
+          out.push({from:start+2,to:end-2,deco:Decoration.mark({class:exists?'md-wikilink-exists':'md-wikilink-missing'})})
+          out.push({from:end-2,to:end,deco:showMark})
+        }
+      }
+
+      if (/^---+$/.test(text.trim())){
+        out.push({from:lf,to:line.to,deco:Decoration.mark({class:'md-hr'})})
+        pos=line.to+1; continue
+      }
+      if ((m=text.match(/^(#{1,3})\s/))){
+        const mk=m[1].length===1?h1Mark:m[1].length===2?h2Mark:h3Mark
+        out.push({from:lf,to:lf+m[1].length+1,deco:isAct?showMark:hideMark})
+        out.push({from:lf,to:line.to,deco:mk})
+        applyInline(text.slice(m[1].length+1),lf+m[1].length+1,isAct,out)
+        pos=line.to+1; continue
+      }
+      if ((m=text.match(/^(>\s?)/))){
+        out.push({from:lf,to:lf+m[1].length,deco:isAct?showMark:hideMark})
+        out.push({from:lf,to:line.to,deco:bqMark})
+        applyInline(text.slice(m[1].length),lf+m[1].length,isAct,out)
+        pos=line.to+1; continue
+      }
+      if ((m=text.match(/^(-\s\[x\]\s?)(.*)/i))){
+        const pl=m[1].length
+        if (!isAct) out.push({from:lf,to:lf+pl,deco:Decoration.replace({widget:new CheckboxWidget(true,lf)})})
+        else out.push({from:lf,to:lf+pl,deco:showMark})
+        out.push({from:lf+pl,to:line.to,deco:doneMark})
+        applyInline(m[2],lf+pl,isAct,out)
+        pos=line.to+1; continue
+      }
+      if ((m=text.match(/^(-\s\[\s\]\s?)(.*)/))) {
+        const pl=m[1].length
+        if (!isAct) out.push({from:lf,to:lf+pl,deco:Decoration.replace({widget:new CheckboxWidget(false,lf)})})
+        else out.push({from:lf,to:lf+pl,deco:showMark})
+        applyInline(m[2],lf+pl,isAct,out)
+        pos=line.to+1; continue
+      }
+      if ((m=text.match(/^([-*]\s)/))){
+        const pl=m[1].length
+        if (!isAct) out.push({from:lf,to:lf+pl,deco:Decoration.replace({widget:new BulletWidget()})})
+        else out.push({from:lf,to:lf+pl,deco:showMark})
+        applyInline(text.slice(pl),lf+pl,isAct,out)
+        pos=line.to+1; continue
+      }
+      if ((m=text.match(/^(\d+\.\s)/))){
+        if (!isAct) out.push({from:lf,to:lf+m[1].length,deco:showMark})
+        applyInline(text.slice(m[1].length),lf+m[1].length,isAct,out)
+        pos=line.to+1; continue
+      }
+      applyInline(text,lf,isAct,out)
+      pos=line.to+1
+    }
+  }
+
+  out.sort((a,b)=>a.from-b.from||a.to-b.to)
+  for (const {from,to,deco} of out){ try{builder.add(from,to,deco)}catch(e){} }
+  return builder.finish()
+}
+
+const decoPlugin=ViewPlugin.fromClass(
+  class {
+    constructor(view){ view.dom.__cmView=view; this.decorations=buildDecos(view) }
+    update(u){ if(u.docChanged||u.selectionSet||u.viewportChanged) this.decorations=buildDecos(u.view) }
+  },
+  { decorations:v=>v.decorations }
+)
+
+/* ── Enter handler ── */
+function enterHandler(view){
+  const {state}=view, {from}=state.selection.main
+  const line=state.doc.lineAt(from), text=line.text
+  let prefix='', m
+  if ((m=text.match(/^(-\s\[x\]\s|-\s\[ \]\s)/i))) prefix='- [ ] '
+  else if ((m=text.match(/^([-*]\s)/))) prefix=m[1]
+  else if ((m=text.match(/^(\d+)\.\s/))) prefix=(parseInt(m[1],10)+1)+'. '
+  if (!prefix) return false
+  if (!text.slice(prefix.length).trim()&&from===line.to){
+    view.dispatch({changes:{from:line.from,to:line.to,insert:''},selection:{anchor:line.from}})
+    return true
+  }
+  view.dispatch(state.replaceSelection('\n'+prefix))
+  return true
+}
+
+/* ── Wrap command ── */
+function wrapCmd(before,after){
+  return (view)=>{
+    const {state}=view, {from,to}=state.selection.main
+    const sel=state.sliceDoc(from,to)||'текст'
+    if (state.sliceDoc(Math.max(0,from-before.length),from)===before &&
+        state.sliceDoc(to,Math.min(state.doc.length,to+after.length))===after){
+      view.dispatch({
+        changes:[{from:Math.max(0,from-before.length),to:from,insert:''},{from:to,to:to+after.length,insert:''}],
+        selection:{anchor:from-before.length,head:to-before.length}})
+      return true
+    }
+    view.dispatch({
+      changes:{from,to,insert:before+sel+after},
+      selection:{anchor:from+before.length,head:from+before.length+sel.length}})
+    return true
+  }
+}
+
+/* ── Editor theme ── */
+function getEditorTheme(){
+  const dark=document.documentElement.classList.contains('dark')
+  return EditorView.theme({
+    '&':{ height:'100%', background:dark?'#191919':'#fff', fontSize:'15px', fontFamily:"'Inter',-apple-system,sans-serif" },
+    '.cm-scroller':{ overflow:'auto', lineHeight:'1.75', padding:'16px 24px 60px', fontFamily:'inherit' },
+    '.cm-content':{ caretColor:dark?'#e8e8e5':'#1f1f1f', padding:'0' },
+    '.cm-line':{ padding:'0' },
+    '.cm-cursor':{ borderLeftColor:dark?'#e8e8e5':'#1f1f1f', borderLeftWidth:'2px' },
+    '.cm-activeLine':{ background:dark?'rgba(255,255,255,0.03)':'rgba(0,0,0,0.025)', borderRadius:'4px' },
+    '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection':{ background:dark?'#1e3a5f !important':'#c8d9f0 !important' },
+    '.cm-gutters':{ display:'none' },
+    '&.cm-focused':{ outline:'none' },
+  })
+}
+
+/* ── Make editor ── */
+function makeEditor(parent, doc, onChange){
+  const view=new EditorView({
+    state:EditorState.create({
+      doc,
+      extensions:[
+        history(),
+        EditorView.lineWrapping,
+        decoPlugin,
+        keymap.of([
+          {key:'Enter',run:enterHandler},
+          {key:'Mod-b',run:wrapCmd('**','**')},
+          {key:'Mod-i',run:wrapCmd('*','*')},
+          {key:'Mod-u',run:wrapCmd('__','__')},
+          {key:'Mod-k',run:(v)=>{tbLink(v);return true}},
+          {key:'Mod-s',run:()=>{doSave();showToast('Сохранено ✓');return true}},
+          ...historyKeymap,
+          ...defaultKeymap,
+        ]),
+        EditorView.updateListener.of(u=>{ if(u.docChanged) onChange(u.view.state.doc.toString()) }),
+        getEditorTheme(),
+      ],
+    }),
+    parent,
+  })
+  view.dom.__cmView=view
+  return view
+}
+
+/* ── Toolbar link ── */
+function tbLink(v){
+  const url=prompt('URL:','https://'); if (!url) return
+  const {from,to}=v.state.selection.main
+  const sel=v.state.sliceDoc(from,to)||'ссылка'
+  const link='['+sel+']('+url+')'
+  v.dispatch({changes:{from,to,insert:link},selection:{anchor:from+link.length}})
+  v.focus()
+}
+
+/* ── Wire toolbar ── */
+function wireToolbar(){
+  const tb=(id,fn)=>document.getElementById(id).addEventListener('click',fn)
+  tb('tb-bold',  ()=>{ if(editorView){wrapCmd('**','**')(editorView);editorView.focus()} })
+  tb('tb-italic',()=>{ if(editorView){wrapCmd('*','*')(editorView);  editorView.focus()} })
+  tb('tb-strike',()=>{ if(editorView){wrapCmd('~~','~~')(editorView);editorView.focus()} })
+  tb('tb-code',  ()=>{ if(editorView){wrapCmd('`','`')(editorView);  editorView.focus()} })
+  const prefix=(p)=>()=>{
+    if (!editorView) return
+    const {state}=editorView, line=state.doc.lineAt(state.selection.main.from)
+    editorView.dispatch({changes:{from:line.from,to:line.from,insert:p},selection:{anchor:line.to+p.length}})
+    editorView.focus()
+  }
+  tb('tb-h1',   prefix('# '))
+  tb('tb-h2',   prefix('## '))
+  tb('tb-h3',   prefix('### '))
+  tb('tb-ul',   prefix('- '))
+  tb('tb-ol',   prefix('1. '))
+  tb('tb-task', prefix('- [ ] '))
+  tb('tb-quote',prefix('> '))
+  tb('tb-hr',()=>{
+    if (!editorView) return
+    const {state}=editorView, line=state.doc.lineAt(state.selection.main.from)
+    editorView.dispatch({changes:{from:line.to,to:line.to,insert:'\n---\n'},selection:{anchor:line.to+5}})
+    editorView.focus()
+  })
+  tb('tb-link',()=>{ if(editorView) tbLink(editorView) })
+}
+
+/* ── _initEditor ── */
+window._initEditor=function(note){
+  const wrap=document.getElementById('editor-wrap')
+  if (editorView){editorView.destroy();editorView=null}
+  wrap.innerHTML=''
+  editorView=makeEditor(wrap,note.body,function(body){
+    scheduleSave(body);updateWordCount(body)
+  })
+  setTimeout(()=>editorView&&editorView.focus(),50)
+}
+
+wireToolbar()
+if (window._pendingNote){ window._initEditor(window._pendingNote); window._pendingNote=null }
+</script>
+
+</body>
+</html>
