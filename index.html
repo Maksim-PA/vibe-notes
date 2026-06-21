@@ -335,7 +335,7 @@ html.dark .md-h1,html.dark .md-h2,html.dark .md-h3{color:#e8e8e5 !important}
 <script>
 const SUPABASE_URL = 'https://igbnrdiejhqtgxoywsmt.supabase.co'
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnYm5yZGllamhxdGd4b3l3c210Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE4ODA0MjMsImV4cCI6MjA5NzQ1NjQyM30.1H29xjUfWeyRczihVwsqlTPYCiw9V7yzq4iIKazWk6c'
-const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
 
 var notes   = []
 var folders = []
@@ -347,8 +347,8 @@ var editorView = null
 async function loadData() {
   try {
     const [notesRes, foldersRes] = await Promise.all([
-      supabase.from('notes').select('*'),
-      supabase.from('folders').select('*')
+      db.from('notes').select('*'),
+      db.from('folders').select('*')
     ])
     
     if (notesRes.error) throw notesRes.error
@@ -395,7 +395,7 @@ async function doSave(body){
   if (editorView) editorView.dispatch({})
 
   try {
-    const { error } = await supabase.from('notes').update({
+    const { error } = await db.from('notes').update({
       title: note.title,
       body: note.body,
       updated_at: new Date(note.updated).toISOString()
@@ -502,7 +502,7 @@ async function newNote(){
   renderList(); openNote(id)
 
   try {
-    const { error } = await supabase.from('notes').insert([{
+    const { error } = await db.from('notes').insert([{
       id: id,
       title: '',
       body: '',
@@ -528,7 +528,7 @@ async function createNoteFromWiki(name){
   if (editorView) editorView.dispatch({})
 
   try {
-    const { error } = await supabase.from('notes').insert([{
+    const { error } = await db.from('notes').insert([{
       id: id,
       title: name,
       body: '',
@@ -572,7 +572,7 @@ async function deleteNoteById(id){
   renderList(); showToast('Заметка удалена')
 
   try {
-    const { error } = await supabase.from('notes').delete().eq('id', id)
+    const { error } = await db.from('notes').delete().eq('id', id)
     if (error) throw error
   } catch(err) {
     console.error(err)
@@ -588,7 +588,7 @@ document.getElementById('btn-new-folder').addEventListener('click', async functi
   folders.push(f); renderList()
 
   try {
-    const { error } = await supabase.from('folders').insert([{
+    const { error } = await db.from('folders').insert([{
       id: f.id,
       name: f.name,
       open: f.open
@@ -611,7 +611,7 @@ async function dropOnFolder(e, folderId){
   renderList()
 
   try {
-    const { error } = await supabase.from('notes').update({ folder_id: folderId }).eq('id', noteId)
+    const { error } = await db.from('notes').update({ folder_id: folderId }).eq('id', noteId)
     if (error) throw error
   } catch(err) {
     console.error(err)
@@ -631,7 +631,7 @@ async function dropOnRoot(e){
   renderList()
 
   try {
-    const { error } = await supabase.from('notes').update({ folder_id: null }).eq('id', noteId)
+    const { error } = await db.from('notes').update({ folder_id: null }).eq('id', noteId)
     if (error) throw error
   } catch(err) {
     console.error(err)
@@ -654,9 +654,9 @@ document.getElementById('notes-list').addEventListener('click', function(e){
 
     ;(async function(){
       try {
-        const { error: err1 } = await supabase.from('notes').update({ folder_id: null }).eq('folder_id', fid)
+        const { error: err1 } = await db.from('notes').update({ folder_id: null }).eq('folder_id', fid)
         if (err1) throw err1
-        const { error: err2 } = await supabase.from('folders').delete().eq('id', fid)
+        const { error: err2 } = await db.from('folders').delete().eq('id', fid)
         if (err2) throw err2
       } catch(err) { console.error(err); showToast('Ошибка подключения') }
     })()
@@ -673,7 +673,7 @@ document.getElementById('notes-list').addEventListener('click', function(e){
       
       ;(async function(){
         try {
-          const { error } = await supabase.from('folders').update({ open: folder.open }).eq('id', fid)
+          const { error } = await db.from('folders').update({ open: folder.open }).eq('id', fid)
           if (error) throw error
         } catch(err) { console.error(err); showToast('Ошибка подключения') }
       })()
